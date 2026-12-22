@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResearchPilot — Reading Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f6f4ef;
+      --surface: #fffdf9;
+      --ink: #171715;
+      --muted: #5c5a54;
+      --line: rgba(23, 23, 21, 0.14);
+      --accent: #8f2d22;
+      --ok: #1f5c3d;
+      --warn: #8f2d22;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    .serif {
+      font-family: 'Newsreader', Georgia, serif;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(246, 244, 239, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 1.35rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      background: var(--surface);
+    }
+
+    .status.ok {
+      color: var(--ok);
+      border-color: rgba(31, 92, 61, 0.3);
+    }
+
+    .status.err {
+      color: var(--warn);
+      border-color: rgba(143, 45, 34, 0.35);
+    }
+
+    .layout {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 32px 24px 72px;
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 44px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+    }
+
+    .shelf-block {
+      margin-bottom: 28px;
+    }
+
+    .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .upload-box {
+      border: 1px dashed rgba(23, 23, 21, 0.28);
+      background: var(--surface);
+      padding: 14px;
+      border-radius: 6px;
+    }
+
+    .upload-box input[type="file"] {
+      width: 100%;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--surface);
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink);
+      border-color: var(--line);
+      padding: 4px 8px;
+      font-size: 0.72rem;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--ink);
+      background: transparent;
+    }
+
+    .doc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .doc-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .doc-name {
+      font-size: 0.84rem;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .doc-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .link-danger {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .link-danger:hover {
+      text-decoration: underline;
+    }
+
+    .desk {
+      max-width: 72ch;
+    }
+
+    .ask-row {
+      display: flex;
+      gap: 10px;
+      border-bottom: 1.5px solid var(--ink);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .ask-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 1.25rem;
+      color: var(--ink);
+      outline: none;
+    }
+
+    .ask-input::placeholder {
+      color: #8c887f;
+      font-style: italic;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+
+    select {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 0.76rem;
+    }
+
+    .answer-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 24px 26px;
+    }
+
+    .answer-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .answer-body {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 1.12rem;
+      line-height: 1.68;
+      white-space: pre-wrap;
+      margin: 0 0 20px;
+    }
+
+    .citations {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cite-btn {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 5px 9px;
+      font-size: 0.72rem;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .cite-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .passage {
+      margin-top: 16px;
+      padding: 16px 18px;
+      background: var(--paper);
+      border-left: 3px solid var(--accent);
+      font-size: 0.84rem;
+      line-height: 1.6;
+    }
+
+    .passage-head {
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--accent);
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-title">ResearchPilot</span>
+        <span class="brand-sub">annotated notes &amp; citations</span>
+      </div>
+      <span id="health-badge" class="status mono">checking…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside>
+      <div class="shelf-block">
+        <div class="label"><span>Add source</span></div>
+        <form id="upload-form" class="upload-box">
+          <input id="pdf-input" type="file" accept=".pdf" />
+          <button type="submit" class="btn" style="width:100%;">Index PDF</button>
+          <div id="upload-status" class="doc-meta" style="margin-top:8px;"></div>
+        </form>
+      </div>
+
+      <div class="shelf-block">
+        <div class="label">
+          <span>Sources</span>
+          <button type="button" onclick="loadDocuments()" class="btn btn-ghost">Refresh</button>
+        </div>
+        <ul id="doc-list" class="doc-list">
+          <li class="doc-meta">Loading…</li>
+        </ul>
+      </div>
+    </aside>
+
+    <section class="desk">
+      <form id="ask-form" class="ask-row">
+        <input id="question-input" type="text" class="ask-input" placeholder="Ask something about your papers…" />
+        <button type="submit" class="btn">Ask</button>
+      </form>
+
+      <div class="controls-bar">
+        <label style="display:flex;align-items:center;gap:8px;">
+          <span>Retrieval</span>
+          <select id="mode-select">
+            <option value="hybrid" selected>Hybrid (BM25 + Vector RRF)</option>
+            <option value="bm25">BM25 keyword</option>
+            <option value="vector">Vector semantic</option>
+          </select>
+        </label>
+        <span class="mono">grounded to uploaded chunks</span>
+      </div>
+
+      <article id="answer-box" class="answer-card hidden">
+        <div class="answer-meta mono">
+          <span id="answer-meta"></span>
+          <span id="answer-latency"></span>
+        </div>
+        <p id="answer-text" class="answer-body"></p>
+        <div class="label"><span>Passages</span></div>
+        <div id="citations-list" class="citations"></div>
+        <div id="chunk-preview" class="passage hidden">
+          <div id="chunk-preview-title" class="passage-head mono"></div>
+          <div id="chunk-preview-body"></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+    let lastChunks = [];
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    async function checkHealth() {
+      const badge = document.getElementById("health-badge");
+      try {
+        const res = await fetch(`${API}/health`);
+        const data = await res.json();
+        badge.textContent = `${data.database} · ready`;
+        badge.className = "status mono ok";
+      } catch {
+        badge.textContent = "offline";
+        badge.className = "status mono err";
+      }
+    }
+
+    async function loadDocuments() {
+      const list = document.getElementById("doc-list");
+      try {
+        const res = await fetch(`${API}/api/documents`);
+        const docs = await res.json();
+        if (!docs.length) {
+          list.innerHTML = '<li class="doc-meta">No PDFs indexed yet.</li>';
+          return;
+        }
+        list.innerHTML = docs.map(d => `
+          <li class="doc-item">
+            <div>
+              <div class="doc-name">${esc(d.filename)}</div>
+              <div class="doc-meta mono">${d.page_count}p · ${d.chunk_count} chunks</div>
+            </div>
+            <button type="button" onclick="deleteDoc(${Number(d.id)})" class="link-danger">Remove</button>
+          </li>
+        `).join("");
+      } catch {
+        list.innerHTML = '<li class="link-danger">Could not load sources.</li>';
+      }
+    }
+
+    async function deleteDoc(id) {
+      await fetch(`${API}/api/documents/${id}`, { method: "DELETE" });
+      loadDocuments();
+    }
+
+    document.getElementById("upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("pdf-input");
+      const status = document.getElementById("upload-status");
+      if (!input.files.length) return;
+
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+      status.textContent = "Indexing…";
+      try {
+        const res = await fetch(`${API}/api/documents/upload`, { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          status.textContent = data.detail || res.statusText;
+          return;
+        }
+        status.textContent = `Added ${data.filename} (${data.chunk_count} chunks).`;
+        input.value = "";
+        loadDocuments();
+      } catch {
+        status.textContent = "Upload failed.";
+      }
+    });
+
+    document.getElementById("ask-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = document.getElementById("question-input").value.trim();
+      if (!q) return;
+      const mode = document.getElementById("mode-select").value;
+
+      const box = document.getElementById("answer-box");
+      const ansText = document.getElementById("answer-text");
+      box.classList.remove("hidden");
+      ansText.textContent = "Reading passages…";
+      document.getElementById("chunk-preview").classList.add("hidden");
+
+      try {
+        const res = await fetch(`${API}/api/ask`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, mode, top_k: 5 }),
+        });
+        const data = await res.json();
+        lastChunks = data.retrieved_chunks || [];
+        document.getElementById("answer-meta").textContent = `mode: ${data.retrieval_mode}`;
+        document.getElementById("answer-latency").textContent = `${data.latency_ms} ms`;
+        ansText.textContent = data.answer || "";
+
+        const citList = document.getElementById("citations-list");
+        citList.innerHTML = (data.citations || []).map((c, idx) => `
+          <button type="button" onclick="showChunk(${idx})" class="cite-btn mono">
+            p. ${esc(c.page_number)} · ${esc(c.filename)} (${esc(c.score)})
+          </button>
+        `).join("");
+      } catch {
+        ansText.textContent = "Request failed. Check the server log.";
+      }
+    });
+
+    function showChunk(idx) {
+      const chunk = lastChunks[idx];
+      if (!chunk) return;
+      const preview = document.getElementById("chunk-preview");
+      document.getElementById("chunk-preview-title").textContent =
+        `${chunk.filename} — p. ${chunk.page_number}, chunk #${chunk.chunk_index}`;
+      document.getElementById("chunk-preview-body").textContent = chunk.content;
+      preview.classList.remove("hidden");
+    }
+
+    checkHealth();
+    loadDocuments();
+  </script>
+</body>
+
+</html>

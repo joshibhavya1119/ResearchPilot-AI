@@ -1,35 +1,34 @@
-# ResearchPilot AI
+# ResearchPilot-AI
 
-Production-ready v1 of **ResearchPilot AI**: a hybrid-retrieval RAG assistant for PDFs with grounded inline citations, PostgreSQL (Supabase) + automatic SQLite fallback, and a clean dark-themed frontend.
+Grounded PDF research assistant with **Hybrid Retrieval (BM25 + Vector RRF)**, page-level citations, FastAPI + SQLAlchemy + PostgreSQL (Supabase), and a 512MB-safe Render deployment.
 
-## Setup
+**Live Demo:** https://researchpilot-ai-h2es.onrender.com
 
-```powershell
-# 1. Activate virtual environment
-.\venv\Scripts\Activate.ps1
+## Screenshots
 
-# 2. Install dependencies
+| Workspace & Sources | Hybrid Query & Citations |
+| --- | --- |
+| ![Workspace UI](assets/ui-home.png) | ![Hybrid Query](assets/hybrid-query.png) |
+
+## Features
+- Streaming PDF upload with size check, SHA-256 deduplication, `pypdf` extraction, and batched DB inserts.
+- Hybrid retrieval (BM25 + Vector RRF), plus `bm25` and `vector` modes.
+- Extractive grounded Q&A by default (zero LLM API key required), with optional LLM synthesis.
+- Query audit logs via `/api/logs`.
+
+## Tech Stack
+- **Backend:** FastAPI, Uvicorn, SQLAlchemy, Pydantic
+- **Database:** PostgreSQL (Supabase) with SQLite fallback locally
+- **Frontend:** HTML/CSS/JS served by FastAPI
+- **Deploy:** Docker (`python:3.11-slim`, `${PORT:-8000}`) on Render Free Tier
+
+## 512MB Free Tier Fix Notes
+- Removed `sentence-transformers` from `requirements.txt` and defaulted `embeddings.py` to `HashingVectorizer` (384-dim L2-normalized) so Render doesn't OOM-kill during upload (`502`).
+- Streamed uploads to temp files with cleanup and batched ingestion + `gc.collect()`.
+
+## Local Run
+```bash
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-# 3. Configure environment (optional for local SQLite + extractive mode)
-cp .env.example .env
-```
-
-## Run Backend
-
-```powershell
-.\venv\Scripts\uvicorn.exe backend.main:app --reload
-```
-
-API docs: http://127.0.0.1:8000/docs  
-Health check: http://127.0.0.1:8000/health
-
-## Run Frontend
-
-Open `frontend/index.html` directly in your browser (or serve it with `python -m http.server 3000 -d frontend`).
-
-## Run Tests
-
-```powershell
-.\venv\Scripts\pytest.exe -v
-```
+uvicorn backend.main:app --reload

@@ -1,4 +1,5 @@
 import logging
+import os
 from typing import List
 
 import numpy as np
@@ -15,8 +16,15 @@ _FALLBACK_VECTORIZER = HashingVectorizer(
 )
 
 
+def _use_local_st_model() -> bool:
+    flag = os.getenv("ENABLE_LOCAL_EMBEDDINGS", "0").strip().lower()
+    return flag in {"1", "true", "yes", "on"}
+
+
 def _get_st_model():
     global _MODEL, _MODEL_FAILED
+    if not _use_local_st_model():
+        return None
     if _MODEL is not None:
         return _MODEL
     if _MODEL_FAILED:
@@ -38,7 +46,11 @@ def _get_st_model():
 
 
 def get_embedding_backend() -> str:
-    return "sentence-transformers/all-MiniLM-L6-v2" if _get_st_model() is not None else "sklearn-hashing-tfidf-fallback"
+    return (
+        "sentence-transformers/all-MiniLM-L6-v2"
+        if _get_st_model() is not None
+        else "sklearn-hashing-tfidf-fallback"
+    )
 
 
 def embed_texts(texts: List[str]) -> List[List[float]]:
@@ -46,7 +58,7 @@ def embed_texts(texts: List[str]) -> List[List[float]]:
         return []
     model = _get_st_model()
     if model is not None:
-        vectors = model.encode(texts, normalize_embeddings=True)
+        vectors = model.encode(texts, normalize_embeddings=True, batch_size=16)
         return [np.asarray(v, dtype=float).tolist() for v in vectors]
 
     matrix = _FALLBACK_VECTORIZER.transform(texts)

@@ -1,5 +1,7 @@
+import gc
 import hashlib
 import io
+import os
 import re
 from typing import List, Tuple
 
@@ -9,6 +11,9 @@ from sqlalchemy.orm import Session
 
 from backend.models import Document, DocumentChunk
 from backend.services.embeddings import embed_texts
+
+MAX_INGEST_CHUNKS = int(os.getenv("MAX_INGEST_CHUNKS", "250"))
+EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "16"))
 
 
 def compute_sha256(data: bytes) -> str:
@@ -37,7 +42,6 @@ def chunk_text(text: str, chunk_size: int = 800, chunk_overlap: int = 150) -> Li
     while start < len(cleaned):
         end = min(start + chunk_size, len(cleaned))
         if end < len(cleaned):
-            # Prefer breaking on paragraph, newline, sentence end, or space
             window = cleaned[start:end]
             split_at = max(
                 window.rfind("\n\n"),
@@ -114,11 +118,17 @@ def ingest_pdf(
         for piece in chunk_text(page_text, chunk_size=chunk_size, chunk_overlap=chunk_overlap):
             chunk_records.append((chunk_index, page_num, piece))
             chunk_index += 1
+            if len(chunk_records) > MAX_INGEST_CHUNKS:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"PDF too large for free tier (exceeds {MAX_INGEST_CHUNKS} chunks). Try a shorter PDF.",
+                )
+
+    del pages
+    gc.collect()
 
     if not chunk_records:
         raise HTTPException(status_code=400, detail="No text chunks could be generated from PDF.")
-
-    embeddings = embed_texts([c[2] for c in chunk_records])
 
     doc = Document(
         filename=filename,
@@ -129,16 +139,27 @@ def ingest_pdf(
     db.add(doc)
     db.flush()
 
-    for (c_idx, p_num, content), emb in zip(chunk_records, embeddings):
-        db.add(
-            DocumentChunk(
-                document_id=doc.id,
-                chunk_index=c_idx,
-                page_number=p_num,
-                content=content,
-                embedding=emb,
+    for start in range(0, len(chunk_records), EMBED_BATCH_SIZE):
+        batch = chunk_records[start : start + EMBED_BATCH_SIZE]
+        texts = [item[2] for item in batch]
+        embeddings = embed_texts(texts)
+
+        for (c_idx, p_num, content), emb in zip(batch, embeddings):
+            db.add(
+                DocumentChunk(
+                    document_id=doc.id,
+                    chunk_index=c_idx,
+                    page_number=p_num,
+                    content=content,
+                    embedding=emb,
+                )
             )
-        )
+        db.flush()
+        del texts, embeddings, batch
+        gc.collect()
+
+    del chunk_records
+    gc.collect()
 
     db.commit()
     db.refresh(doc)

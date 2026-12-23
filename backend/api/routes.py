@@ -11,6 +11,11 @@ from backend.retrieval.hybrid import retrieve_chunks
 from backend.services.ingestion import ingest_pdf
 from backend.services.rag import generate_answer
 
+import gc
+import os
+import tempfile
+from fastapi import BackgroundTasks
+
 router = APIRouter(prefix="/api", tags=["ResearchPilot"])
 
 
@@ -27,6 +32,7 @@ class AskRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=20)
     document_ids: Optional[List[int]] = None
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB for Render free tier
 
 @router.post("/documents/upload")
 async def upload_document(
@@ -35,14 +41,40 @@ async def upload_document(
     chunk_overlap: int = Query(default=150, ge=0, le=1000),
     db: Session = Depends(get_db),
 ):
-    file_bytes = await file.read()
-    doc = ingest_pdf(
-        db=db,
-        filename=file.filename or "untitled.pdf",
-        file_bytes=file_bytes,
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap,
-    )
+    if not (file.filename or "").lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+
+    total_bytes = 0
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+            tmp_path = tmp.name
+            while True:
+                chunk = await file.read(1024 * 1024)  # 1 MB chunks
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="PDF exceeds 10 MB limit.")
+                tmp.write(chunk)
+
+        with open(tmp_path, "rb") as f:
+            file_bytes = f.read()
+
+        doc = ingest_pdf(
+            db=db,
+            filename=file.filename or "untitled.pdf",
+            file_bytes=file_bytes,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+        )
+        del file_bytes
+        gc.collect()
+    finally:
+        await file.close()
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
     return {
         "id": doc.id,
         "filename": doc.filename,
